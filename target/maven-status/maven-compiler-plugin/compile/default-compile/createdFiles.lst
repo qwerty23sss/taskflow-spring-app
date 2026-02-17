@@ -1,0 +1,6 @@
+com\taskflow\app\controller\WebController.class
+com\taskflow\app\repository\TaskRepository.class
+com\taskflow\app\service\TaskService.class
+com\taskflow\app\TaskFlowApplication.class
+com\taskflow\app\controller\TaskController.class
+com\taskflow\app\model\Task.class
