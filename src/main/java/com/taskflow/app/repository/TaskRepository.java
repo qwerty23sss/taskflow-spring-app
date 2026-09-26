@@ -9,11 +9,15 @@ import java.util.List;
 @Repository
 public interface TaskRepository extends JpaRepository<Task, Long> {
     
-    List<Task> findByCompleted(Boolean completed);
+    List<Task> findByCompletedOrderByCreatedAtDesc(Boolean completed);
     
-    List<Task> findByPriority(String priority);
+    List<Task> findByPriorityOrderByCreatedAtDesc(String priority);
     
     List<Task> findAllByOrderByCreatedAtDesc();
     
+    List<Task> findByTextContainingIgnoreCaseOrderByCreatedAtDesc(String text);
+    
     Long countByCompleted(Boolean completed);
+    
+    Long countByPriorityAndCompleted(String priority, Boolean completed);
 }

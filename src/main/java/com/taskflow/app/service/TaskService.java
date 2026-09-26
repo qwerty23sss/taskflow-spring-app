@@ -1,30 +1,53 @@
 package com.taskflow.app.service;
 
+import com.taskflow.app.exception.TaskNotFoundException;
 import com.taskflow.app.model.Task;
 import com.taskflow.app.repository.TaskRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 @Service
 public class TaskService {
     
-    @Autowired
-    private TaskRepository taskRepository;
+    private final TaskRepository taskRepository;
+    
+    public TaskService(TaskRepository taskRepository) {
+        this.taskRepository = taskRepository;
+    }
     
     public List<Task> getAllTasks() {
         return taskRepository.findAllByOrderByCreatedAtDesc();
     }
     
     public List<Task> getActiveTasks() {
-        return taskRepository.findByCompleted(false);
+        return taskRepository.findByCompletedOrderByCreatedAtDesc(false);
     }
     
     public List<Task> getCompletedTasks() {
-        return taskRepository.findByCompleted(true);
+        return taskRepository.findByCompletedOrderByCreatedAtDesc(true);
+    }
+    
+    /**
+     * Поиск задач с комбинацией фильтров. Любой параметр может быть null — тогда он не применяется.
+     *
+     * @param status   all / active / completed
+     * @param priority low / medium / high
+     * @param query    подстрока текста задачи (без учёта регистра)
+     */
+    public List<Task> findTasks(String status, String priority, String query) {
+        String normalizedQuery = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        return taskRepository.findAllByOrderByCreatedAtDesc().stream()
+                .filter(task -> !"active".equals(status) || !task.getCompleted())
+                .filter(task -> !"completed".equals(status) || task.getCompleted())
+                .filter(task -> priority == null || priority.isBlank() || priority.equals(task.getPriority()))
+                .filter(task -> normalizedQuery.isEmpty()
+                        || task.getText().toLowerCase(Locale.ROOT).contains(normalizedQuery))
+                .toList();
     }
     
     public Optional<Task> getTaskById(Long id) {
@@ -32,24 +55,32 @@ public class TaskService {
     }
     
     public Task createTask(Task task) {
+        task.setId(null);
+        task.setText(task.getText().trim());
         task.setCreatedAt(LocalDateTime.now());
         task.setCompleted(false);
+        task.setCompletedAt(null);
+        if (task.getPriority() == null) {
+            task.setPriority("medium");
+        }
         return taskRepository.save(task);
     }
     
     public Task updateTask(Long id, Task taskDetails) {
         Task task = taskRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Задача не найдена с id: " + id));
+                .orElseThrow(() -> new TaskNotFoundException(id));
         
-        task.setText(taskDetails.getText());
-        task.setPriority(taskDetails.getPriority());
+        task.setText(taskDetails.getText().trim());
+        if (taskDetails.getPriority() != null) {
+            task.setPriority(taskDetails.getPriority());
+        }
         
         return taskRepository.save(task);
     }
     
     public Task toggleTaskCompletion(Long id) {
         Task task = taskRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Задача не найдена с id: " + id));
+                .orElseThrow(() -> new TaskNotFoundException(id));
         
         task.setCompleted(!task.getCompleted());
         task.setCompletedAt(task.getCompleted() ? LocalDateTime.now() : null);
@@ -58,7 +89,17 @@ public class TaskService {
     }
     
     public void deleteTask(Long id) {
+        if (!taskRepository.existsById(id)) {
+            throw new TaskNotFoundException(id);
+        }
         taskRepository.deleteById(id);
+    }
+    
+    @Transactional
+    public int deleteCompletedTasks() {
+        List<Task> completed = taskRepository.findByCompletedOrderByCreatedAtDesc(true);
+        taskRepository.deleteAll(completed);
+        return completed.size();
     }
     
     public Long getTotalCount() {
@@ -71,5 +112,9 @@ public class TaskService {
     
     public Long getCompletedCount() {
         return taskRepository.countByCompleted(true);
+    }
+    
+    public Long getActiveCountByPriority(String priority) {
+        return taskRepository.countByPriorityAndCompleted(priority, false);
     }
 }

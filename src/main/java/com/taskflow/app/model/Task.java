@@ -2,6 +2,8 @@ package com.taskflow.app.model;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
 
@@ -14,9 +16,11 @@ public class Task {
     private Long id;
     
     @NotBlank(message = "Текст задачи не может быть пустым")
-    @Column(nullable = false)
+    @Size(max = 500, message = "Текст задачи не может быть длиннее 500 символов")
+    @Column(nullable = false, length = 500)
     private String text;
     
+    @Pattern(regexp = "low|medium|high", message = "Приоритет должен быть low, medium или high")
     @Column(nullable = false)
     private String priority = "medium"; // low, medium, high
     
